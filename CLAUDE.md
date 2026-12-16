@@ -75,6 +75,12 @@ Ex `rauvalia-web`, déplacé ici. Dépôt GitHub : `Tchindavaldo/ai_browser`.
 - `feature/<sujet>` : fonctionnalité ; `debug/<sujet>` : un bug.
 - Fusion seulement après validation de l'utilisateur.
 
+## Déploiement Fly
+
+- Toujours passer par le workflow GitHub `.github/workflows/fly-on.yml` (« Fly — allumer (permanent) ») :
+  `gh api -X POST repos/Tchindavaldo/ai_browser/actions/workflows/fly-on.yml/dispatches -f ref=<branche> -F 'inputs[deploy]=true'`.
+  Le build se fait chez Fly ; jamais de `flyctl deploy` depuis la session. `fly-off.yml` éteint la machine.
+
 ## Plusieurs options : demander
 
 - Quand une action a plusieurs options (déployer ou non, quelle branche...), demander d'abord.
