@@ -1,7 +1,7 @@
-# Allume la machine Fly de façon PERMANENTE (jamais d'arrêt automatique).
+# Allume la machine Fly : mode permanent (jamais d'arrêt) ou auto (arrêt sans trafic, réveil à la requête).
 # Lancement : onglet Actions > « Fly — allumer (permanent) » > Run workflow.
 # Secret requis : FLY_API_TOKEN (fly tokens create deploy -a ai-browser).
-name: Fly — allumer (permanent)
+name: Fly — allumer (permanent ou auto)
 
 on:
   workflow_dispatch:
@@ -10,6 +10,11 @@ on:
         description: "Redéployer aussi le code de la branche choisie avant d'allumer"
         type: boolean
         default: false
+      mode:
+        description: "permanent : toujours allumée ; auto : s'éteint sans trafic, se rallume à la première requête"
+        type: choice
+        options: [auto, permanent]
+        default: auto
 
 concurrency: fly-machine-control
 
@@ -40,12 +45,15 @@ jobs:
         if: ${{ inputs.deploy }}
         run: flyctl deploy --remote-only -a "$FLY_APP"
 
-      - name: Rendre chaque machine permanente puis la démarrer
+      - name: Régler l'arrêt automatique selon le mode puis démarrer
+        env:
+          MODE: ${{ inputs.mode }}
         run: |
+          if [ "$MODE" = "permanent" ]; then AUTOSTOP=off; else AUTOSTOP=stop; fi
           ids=$(flyctl machine list -a "$FLY_APP" --json | jq -r '.[].id')
           if [ -z "$ids" ]; then echo "Aucune machine : lancer avec deploy=true." >&2; exit 1; fi
           for id in $ids; do
-            flyctl machine update "$id" -a "$FLY_APP" --autostop=off --autostart=true --yes
+            flyctl machine update "$id" -a "$FLY_APP" --autostop=$AUTOSTOP --autostart=true --yes
             flyctl machine start "$id" -a "$FLY_APP" || true
           done
 
