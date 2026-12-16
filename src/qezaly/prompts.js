@@ -10,6 +10,7 @@ export const SERVICES = ['netflix', 'spotify'];
 
 /** Repères -> valeurs réelles. Seul ce qui est secret passe par ici. */
 export function secretsOf(task) {
+  if (task.kind === 'read_mail') return {};
   return {
     compte_mdp: task.account.password,
     carte_numero: String(task.card.number).replace(/\s+/g, ''),
@@ -107,7 +108,29 @@ INSTRUCTIONS DÉTAILLÉES :
 ${COMMON_END(task)}`;
 }
 
+/** Tâche read_mail : lire un mail reçu sur le compte d'un client, sans navigation. */
+function readMail(task) {
+  const m = task.mail;
+  return `OBJECTIF : Lis le mail ci-dessous, envoyé par ${task.service} au compte d'un client.
+N'ouvre aucune page : tout est dans ce mail. Appelle directement done avec success=true et,
+dans result, uniquement ce JSON :
+{"kind":"code"|"link"|"none","purpose":"connexion"|"verification"|"foyer"|"mot_de_passe"|"autre","code":string|null,"link":string|null,"summary":string}
+- "code" : le mail contient un code à saisir. Recopie-le exactement, sans espaces.
+- "link" : le client doit ouvrir un lien pour confirmer (foyer, voyage, appareil). Recopie ce lien exact depuis la liste des liens.
+- "none" : publicité, facture, information sans action.
+- "summary" : une phrase courte en français pour le client (ex. "Code de connexion Netflix, valable 15 minutes").
+
+OBJET : ${m.subject}
+
+TEXTE :
+${String(m.text).slice(0, 6000)}
+
+LIENS :
+${(m.links || []).slice(0, 20).join('\n')}`;
+}
+
 export function objectiveOf(task) {
+  if (task.kind === 'read_mail') return readMail(task);
   return task.service === 'spotify' ? spotify(task) : netflix(task);
 }
 
@@ -116,6 +139,10 @@ export function validateTask(t) {
   const errs = [];
   if (!t || typeof t !== 'object') return ['tâche illisible'];
   if (!t.taskId) errs.push('taskId manquant');
+  if (t.kind === 'read_mail') {
+    if (!t.mail?.subject && !t.mail?.text) errs.push('mail.subject ou mail.text requis');
+    return errs;
+  }
   if (!SERVICES.includes(t.service)) errs.push(`service inconnu (${SERVICES.join(' | ')})`);
   if (!t.plan?.label) errs.push('plan.label manquant');
   if (!t.account?.email || !t.account?.password) errs.push('account.email et account.password requis');
