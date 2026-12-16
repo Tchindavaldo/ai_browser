@@ -16,7 +16,7 @@ export const spec = {
       "un **navigateur** (BrowserHost) est un profil invite pouvant héberger plusieurs onglets. " +
       "L'agent décide seul de ses actions à partir de l'objectif qu'on lui donne.\n\n" +
       "**Authentification** — si `RAUVALIA_TOKEN` est défini côté serveur, toutes les routes exigent " +
-      "`Authorization: Bearer <token>` (ou `?token=<token>` pour un accès navigateur)."
+      "`Authorization: Bearer <token>` (navigateur : formulaire de connexion)."
   },
   servers: [{ url: '/', description: 'Serveur courant' }],
   tags: [

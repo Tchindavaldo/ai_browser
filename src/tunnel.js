@@ -67,7 +67,7 @@ const show = (buf) => {
   process.stderr.write(s);
   const m = s.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
   if (m) {
-    const url = TOKEN ? `${m[0]}/?token=${encodeURIComponent(TOKEN)}` : m[0];
+    const url = TOKEN ? `${m[0]}  (connexion par formulaire, jeton RAUVALIA_TOKEN)` : m[0];
     console.log(`\n  ══════════════════════════════════════════════════════════`);
     console.log(`   Rauvalia accessible depuis n'importe quel PC :`);
     console.log(`   ${url}`);
