@@ -42,8 +42,9 @@ Ex `rauvalia-web`, déplacé ici. Dépôt GitHub : `Tchindavaldo/ai_browser`.
 
 - Qezaly : payer des abonnements (Netflix, Spotify...) par Mobile Money, via un agent IA.
 - Ce dépôt = **l'agent IA** qui gère le back office (activation des abonnements).
-- Dépôts liés : `Netflix-Automation` (back-end, endpoints ; il transmet les codes et OTP
-  captés dans Zoho Mail), `moobilPay-frontend-reactNative-expo` (app mobile),
+- Back-end Qezaly allié (adresse `QEZALY_BACKEND_URL`) : endpoints ; il transmet les codes et OTP
+  captés dans Zoho Mail.
+- Autres dépôts liés : `moobilPay-frontend-reactNative-expo` (app mobile),
   `mobilwallet-backend` (paiement Mobile Money).
 - `src/qezaly/` : file des tâches envoyées par le back-end Qezaly (abonnements Netflix et Spotify),
   routes `/api/qezaly/*`, contrat dans `QEZALY.md`. Jeton `QEZALY_AGENT_TOKEN`.
