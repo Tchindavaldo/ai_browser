@@ -7,6 +7,7 @@ import { CAPTURES } from './browser.js';
 import { modelName, llmState, updateSettings, testChain, keyFor } from './llm.js';
 import { provider, listModels } from './providers.js';
 import { spec } from './openapi.js';
+import { tokenRole, listTokens, createToken, revokeToken } from './tokens.js';
 import { netState, updateNet, testNet } from './netconf.js';
 import { TaskQueue } from './qezaly/queue.js';
 import { handleQezaly, isQezalyPath, qezalyAuthorized } from './qezaly/routes.js';
@@ -80,12 +81,15 @@ async function serveFrom(res, dir, rel) {
   } catch { return false; }
 }
 
-/** Vérifie le jeton : en-tête Bearer ou cookie posé par le formulaire de connexion. Jamais dans l'URL. */
-function authorized(req) {
-  if (!TOKEN) return true;
+/**
+ * Rôle de la requête ('admin', 'user' ou null) : en-tête Bearer ou cookie posé par le
+ * formulaire de connexion. Jamais dans l'URL. Sans RAUVALIA_TOKEN : tout est ouvert.
+ */
+function roleOf(req) {
+  if (!TOKEN) return 'admin';
   const bearer = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-  const cookie = (req.headers.cookie || '').match(/(?:^|;\s*)rauvalia_token=([^;]+)/)?.[1];
-  return bearer === TOKEN || decodeURIComponent(cookie ?? '') === TOKEN;
+  const cookie = decodeURIComponent((req.headers.cookie || '').match(/(?:^|;\s*)rauvalia_token=([^;]+)/)?.[1] ?? '');
+  return tokenRole(bearer) || tokenRole(cookie);
 }
 
 /** Page de connexion : le jeton part dans le corps d'un POST, jamais dans l'URL. */
@@ -105,18 +109,33 @@ const server = http.createServer(async (req, res) => {
     const qezalyOk = isQezalyPath(url.pathname) && qezalyAuthorized(req);
     if (url.pathname === '/login' && req.method === 'POST') {
       const tok = new URLSearchParams(await readBody(req, true)).get('token') || '';
-      if (TOKEN && tok === TOKEN) {
-        res.setHeader('set-cookie', `rauvalia_token=${encodeURIComponent(TOKEN)}; Path=/; HttpOnly; Secure; SameSite=Strict`);
+      if (TOKEN && tokenRole(tok)) {
+        res.setHeader('set-cookie', `rauvalia_token=${encodeURIComponent(tok)}; Path=/; HttpOnly; Secure; SameSite=Strict`);
       }
       res.writeHead(303, { location: '/' });
       return res.end();
     }
-    if (url.pathname !== '/api/health' && !qezalyOk && !authorized(req)) {
+    const role = qezalyOk ? null : roleOf(req);
+    if (url.pathname !== '/api/health' && !qezalyOk && !role) {
       if (req.method === 'GET' && !url.pathname.startsWith('/api/')) {
         res.writeHead(401, { 'content-type': MIME['.html'] });
         return res.end(LOGIN_HTML);
       }
       return json(res, 401, { error: 'jeton requis (Authorization: Bearer …)' });
+    }
+    // --- Gestion des jetons (admin seulement) ---
+    if (url.pathname === '/api/tokens' || url.pathname.startsWith('/api/tokens/')) {
+      if (role !== 'admin') return json(res, 403, { error: 'jeton admin requis' });
+      const tid = decodeURIComponent(url.pathname.slice('/api/tokens/'.length));
+      if (url.pathname === '/api/tokens' && req.method === 'GET') return json(res, 200, listTokens());
+      if (url.pathname === '/api/tokens' && req.method === 'POST') {
+        try { return json(res, 201, createToken(await readBody(req))); }
+        catch (e) { return json(res, 400, { error: e.message }); }
+      }
+      if (tid && req.method === 'DELETE') {
+        return revokeToken(tid) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'jeton inconnu' });
+      }
+      return json(res, 405, { error: 'méthode non permise' });
     }
     // --- Documentation OpenAPI ---
     if (url.pathname === '/api/openapi.json') return json(res, 200, spec);

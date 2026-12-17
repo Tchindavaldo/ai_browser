@@ -75,6 +75,17 @@ export const spec = {
   },
   security: [{ bearer: [] }, { tokenQuery: [] }],
   paths: {
+    '/api/tokens': {
+      get: { tags: ['Jetons'], summary: 'Liste des jetons (sans valeur). Admin.', responses: { 200: { description: 'OK' }, 403: { description: 'jeton admin requis' } } },
+      post: {
+        tags: ['Jetons'], summary: 'Crée un jeton ; valeur montrée une seule fois. Admin.',
+        requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['name'], properties: { name: { type: 'string' }, admin: { type: 'boolean' } } } } } },
+        responses: { 201: { description: 'Créé' }, 403: { description: 'jeton admin requis' } }
+      }
+    },
+    '/api/tokens/{id}': {
+      delete: { tags: ['Jetons'], summary: 'Révoque un jeton. Admin.', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'OK' }, 404: { description: 'inconnu' } } }
+    },
     '/api/session/new': {
       post: {
         tags: ['Sessions'], summary: 'Créer une session',
