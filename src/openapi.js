@@ -16,7 +16,7 @@ export const spec = {
       "un **navigateur** (BrowserHost) est un profil invite pouvant héberger plusieurs onglets. " +
       "L'agent décide seul de ses actions à partir de l'objectif qu'on lui donne.\n\n" +
       "**Authentification** — si `RAUVALIA_TOKEN` est défini côté serveur, toutes les routes exigent " +
-      "`Authorization: Bearer <token>` (ou `?token=<token>` pour un accès navigateur)."
+      "`Authorization: Bearer <token>` (navigateur : formulaire de connexion)."
   },
   servers: [{ url: '/', description: 'Serveur courant' }],
   tags: [
@@ -75,6 +75,20 @@ export const spec = {
   },
   security: [{ bearer: [] }, { tokenQuery: [] }],
   paths: {
+    '/api/tokens': {
+      get: { tags: ['Jetons'], summary: 'Liste des jetons (sans valeur). Admin.', responses: { 200: { description: 'OK' }, 403: { description: 'jeton admin requis' } } },
+      post: {
+        tags: ['Jetons'], summary: 'Crée un jeton ; valeur montrée une seule fois. Admin.',
+        requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['name'], properties: { name: { type: 'string' }, admin: { type: 'boolean' } } } } } },
+        responses: { 201: { description: 'Créé' }, 403: { description: 'jeton admin requis' } }
+      }
+    },
+    '/api/stats': { get: { tags: ['Statistiques'], summary: 'Totaux, coûts par jour et service, par modèle. Admin.', responses: { 200: { description: 'OK' } } } },
+    '/api/requests': { get: { tags: ['Statistiques'], summary: 'Demandes avec coût, jetons, étapes, actions, captures. Filtres : service, source, status, task_ref, limit. Admin.', responses: { 200: { description: 'OK' } } } },
+    '/api/requests/{id}': { get: { tags: ['Statistiques'], summary: 'Détail d’une demande : chaque étape (coût, jetons, actions), journal, captures (liens valables 1 h). Admin.', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'OK' }, 404: { description: 'inconnue' } } } },
+    '/api/tokens/{id}': {
+      delete: { tags: ['Jetons'], summary: 'Révoque un jeton. Admin.', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'OK' }, 404: { description: 'inconnu' } } }
+    },
     '/api/session/new': {
       post: {
         tags: ['Sessions'], summary: 'Créer une session',

@@ -7,6 +7,8 @@ import { CAPTURES } from './browser.js';
 import { modelName, llmState, updateSettings, testChain, keyFor } from './llm.js';
 import { provider, listModels } from './providers.js';
 import { spec } from './openapi.js';
+import { tokenRole, listTokens, createToken, revokeToken } from './tokens.js';
+import { handleStats } from './stats.js';
 import { netState, updateNet, testNet } from './netconf.js';
 import { TaskQueue } from './qezaly/queue.js';
 import { handleQezaly, isQezalyPath, qezalyAuthorized } from './qezaly/routes.js';
@@ -54,11 +56,11 @@ const json = (res, code, body) => {
   res.end(JSON.stringify(body));
 };
 
-const readBody = (req) =>
+const readBody = (req, raw = false) =>
   new Promise((resolve, reject) => {
     let d = '';
     req.on('data', (c) => { d += c; if (d.length > 1e6) { reject(new Error('trop volumineux')); req.destroy(); } });
-    req.on('end', () => { try { resolve(d ? JSON.parse(d) : {}); } catch (e) { reject(e); } });
+    req.on('end', () => { try { resolve(raw ? d : d ? JSON.parse(d) : {}); } catch (e) { reject(e); } });
     req.on('error', reject);
   });
 
@@ -80,21 +82,24 @@ async function serveFrom(res, dir, rel) {
   } catch { return false; }
 }
 
-/** Vérifie le jeton. Accepte l'en-tête Bearer, ?token= ou le cookie posé au premier passage. */
-function authorized(req, url, res) {
-  if (!TOKEN) return true;
+/**
+ * Rôle de la requête ('admin', 'user' ou null) : en-tête Bearer ou cookie posé par le
+ * formulaire de connexion. Jamais dans l'URL. Sans RAUVALIA_TOKEN : tout est ouvert.
+ */
+function roleOf(req) {
+  if (!TOKEN) return 'admin';
   const bearer = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-  const q = url.searchParams.get('token');
-  const cookie = (req.headers.cookie || '').match(/(?:^|;\s*)rauvalia_token=([^;]+)/)?.[1];
-  if (bearer === TOKEN || q === TOKEN || decodeURIComponent(cookie ?? '') === TOKEN) {
-    // Le navigateur garde le jeton : les appels suivants n'ont plus besoin de ?token=
-    if (q === TOKEN && res) {
-      res.setHeader('set-cookie', `rauvalia_token=${encodeURIComponent(TOKEN)}; Path=/; HttpOnly; SameSite=Lax`);
-    }
-    return true;
-  }
-  return false;
+  const cookie = decodeURIComponent((req.headers.cookie || '').match(/(?:^|;\s*)rauvalia_token=([^;]+)/)?.[1] ?? '');
+  return tokenRole(bearer) || tokenRole(cookie);
 }
+
+/** Page de connexion : le jeton part dans le corps d'un POST, jamais dans l'URL. */
+const LOGIN_HTML = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Connexion</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0">
+<form method="post" action="/login" style="display:grid;gap:8px;min-width:260px">
+<label for="t">Jeton d'accès</label><input id="t" name="token" type="password" autocomplete="current-password" required>
+<button type="submit">Se connecter</button></form></body></html>`;
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -103,8 +108,40 @@ const server = http.createServer(async (req, res) => {
   try {
     // Le back-end Qezaly a son propre jeton, valable seulement pour ses routes et ses captures.
     const qezalyOk = isQezalyPath(url.pathname) && qezalyAuthorized(req);
-    if (url.pathname !== '/api/health' && !qezalyOk && !authorized(req, url, res)) {
-      return json(res, 401, { error: 'jeton requis (Authorization: Bearer … ou ?token=…)' });
+    if (url.pathname === '/login' && req.method === 'POST') {
+      const tok = new URLSearchParams(await readBody(req, true)).get('token') || '';
+      if (TOKEN && tokenRole(tok)) {
+        res.setHeader('set-cookie', `rauvalia_token=${encodeURIComponent(tok)}; Path=/; HttpOnly; Secure; SameSite=Strict`);
+      }
+      res.writeHead(303, { location: '/' });
+      return res.end();
+    }
+    const role = qezalyOk ? null : roleOf(req);
+    if (url.pathname !== '/api/health' && !qezalyOk && !role) {
+      if (req.method === 'GET' && !url.pathname.startsWith('/api/')) {
+        res.writeHead(401, { 'content-type': MIME['.html'] });
+        return res.end(LOGIN_HTML);
+      }
+      return json(res, 401, { error: 'jeton requis (Authorization: Bearer …)' });
+    }
+    // --- Gestion des jetons (admin seulement) ---
+    if (url.pathname === '/api/tokens' || url.pathname.startsWith('/api/tokens/')) {
+      if (role !== 'admin') return json(res, 403, { error: 'jeton admin requis' });
+      const tid = decodeURIComponent(url.pathname.slice('/api/tokens/'.length));
+      if (url.pathname === '/api/tokens' && req.method === 'GET') return json(res, 200, listTokens());
+      if (url.pathname === '/api/tokens' && req.method === 'POST') {
+        try { return json(res, 201, await createToken(await readBody(req))); }
+        catch (e) { return json(res, 400, { error: e.message }); }
+      }
+      if (tid && req.method === 'DELETE') {
+        return (await revokeToken(tid)) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'jeton inconnu' });
+      }
+      return json(res, 405, { error: 'méthode non permise' });
+    }
+    // --- Statistiques et historique des demandes (admin seulement) ---
+    if (url.pathname === '/api/stats' || url.pathname.startsWith('/api/requests')) {
+      if (role !== 'admin') return json(res, 403, { error: 'jeton admin requis' });
+      if (await handleStats(req, res, url, { json })) return;
     }
     // --- Documentation OpenAPI ---
     if (url.pathname === '/api/openapi.json') return json(res, 200, spec);
@@ -322,9 +359,8 @@ server.listen(PORT, HOST, () => {
   // Le jeton s'applique aussi en local : cloudflared se connecte via 127.0.0.1,
   // exempter la boucle locale reviendrait à ouvrir le tunnel à tout le monde.
   // Jeton masqué : les logs (Fly ou autres) ne doivent pas suffire pour entrer. Valeur complète dans .env.
-  const masked = TOKEN ? `?token=${TOKEN.slice(0, 4)}... (valeur complète : RAUVALIA_TOKEN)` : '';
-  console.log(`\n  Rauvalia   → ${base}/${masked}`);
-  console.log(`  API docs   → ${base}/docs${masked}`);
+  console.log(`\n  Rauvalia   → ${base}/`);
+  console.log(`  API docs   → ${base}/docs`);
   console.log(`  Écoute sur ${HOST}:${PORT}${TOKEN ? '  · jeton requis' : '  · sans authentification'}`);
   if (HOST === '0.0.0.0' && !TOKEN) {
     console.log('  ATTENTION : Serveur exposé SANS jeton. Définis RAUVALIA_TOKEN avant de l’ouvrir vers l’extérieur.');

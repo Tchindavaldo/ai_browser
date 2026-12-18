@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BrowserHost, ENGINE_NAMES } from './browser.js';
+import { recordEvent, startRequest, endRequest, keepCapture } from './store.js';
 import { Session } from './agent.js';
 
 /**
@@ -24,6 +25,9 @@ export class Manager {
   #emit(sessionId, event) {
     const e = { ...event, sessionId, ts: Date.now() };
     const s = this.sessions.get(sessionId);
+    if (s && event.type === 'model') s.lastModel = event.text;
+    recordEvent(e, { model: s?.lastModel, requestId: s?.requestId });
+    if (s && event.type === 'done') endRequest(s.requestId, event);
 
     if (s && ['title', 'model', 'shot', 'thought', 'action', 'result', 'artifact', 'usage', 'done', 'user', 'system'].includes(event.type)) {
       s.events.push(e);
@@ -109,10 +113,23 @@ export class Manager {
     return rec;
   }
 
+  /**
+   * Nouvelle demande : identifiant propre, enregistrée dans la base de l'agent.
+   * Chaque capture de la demande est rangée sous captures/<demande>/<étape>_<nom>.
+   */
+  #beginRequest(rec, objective, meta = {}) {
+    rec.requestId = randomUUID();
+    const requestId = rec.requestId, sessionId = rec.id;
+    startRequest({ id: requestId, sessionId, objective, ...meta });
+    rec.session.archive = ({ step, buf, contentType, pageUrl, name, kind }) =>
+      keepCapture(`${requestId}/${String(step ?? 0).padStart(3, '0')}_${name}`, buf, contentType, { sessionId, requestId, step, pageUrl, kind });
+  }
+
   /** Lance un objectif sur une session, sans bloquer l'appelant. */
   run(id, objective) {
     const rec = this.get(id);
     if (rec.session.busy) throw new Error('une tâche est déjà en cours sur cette session');
+    this.#beginRequest(rec, objective);
     this.#emit(id, { type: 'user', text: objective });
     rec.session
       .run(objective, { onEvent: (e) => this.#emit(id, e) })
@@ -122,9 +139,10 @@ export class Manager {
   }
 
   /** Comme run, mais renvoie le résultat de la tâche (utilisé par la file Qezaly). */
-  runTask(id, objective) {
+  runTask(id, objective, meta = {}) {
     const rec = this.get(id);
     if (rec.session.busy) throw new Error('une tâche est déjà en cours sur cette session');
+    this.#beginRequest(rec, objective, meta);
     this.#emit(id, { type: 'user', text: objective });
     return rec.session
       .run(objective, { onEvent: (e) => this.#emit(id, e) })

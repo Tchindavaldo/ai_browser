@@ -42,15 +42,21 @@ Ex `rauvalia-web`, déplacé ici. Dépôt GitHub : `Tchindavaldo/ai_browser`.
 
 - Qezaly : payer des abonnements (Netflix, Spotify...) par Mobile Money, via un agent IA.
 - Ce dépôt = **l'agent IA** qui gère le back office (activation des abonnements).
-- Dépôts liés : `Netflix-Automation` (back-end, endpoints ; il transmet les codes et OTP
-  captés dans Zoho Mail), `moobilPay-frontend-reactNative-expo` (app mobile),
+- Back-end Qezaly allié (adresse `QEZALY_BACKEND_URL`) : endpoints ; il transmet les codes et OTP
+  captés dans Zoho Mail.
+- Autres dépôts liés : `moobilPay-frontend-reactNative-expo` (app mobile),
   `mobilwallet-backend` (paiement Mobile Money).
 - `src/qezaly/` : file des tâches envoyées par le back-end Qezaly (abonnements Netflix et Spotify),
   routes `/api/qezaly/*`, contrat dans `QEZALY.md`. Jeton `QEZALY_AGENT_TOKEN`.
 - Le modèle IA ne voit jamais carte ni mot de passe : repères `{{nom}}` remplacés à la saisie
   (`Session.secrets` dans `src/agent.js`) et masqués dans ce qu'il relit.
 - Tâches en parallèle : `maxParallel` donné par le back-end (`GET /api/agent/settings`, 10 par défaut).
-- **ai_browser n'accède jamais directement à une base Supabase** : tout passe par le back-end Qezaly.
+- **ai_browser n'accède jamais à la base du back-end Qezaly** : tout passe par le back-end.
+- Base propre à l'agent : projet Supabase « ai-agent » (`src/store.js`, schéma `supabase/schema.sql`) :
+  demandes (`agent_requests`, un identifiant par objectif), jetons (`agent_tokens`), journal (`agent_events`),
+  consommation par étape (`agent_usage`), statistiques (vues `agent_*_stats`, routes `/api/stats`, `/api/requests`),
+  captures de chaque étape (bucket privé `captures/<demande>/<étape>_...` + `agent_captures`). Secrets `AGENT_SUPABASE_URL`, `AGENT_SUPABASE_KEY`.
+  Sans eux : jetons dans `tokens.json`, rien d'autre enregistré.
 
 ## Style de réponse
 
@@ -74,6 +80,14 @@ Ex `rauvalia-web`, déplacé ici. Dépôt GitHub : `Tchindavaldo/ai_browser`.
 - Jamais de travail direct sur `main`.
 - `feature/<sujet>` : fonctionnalité ; `debug/<sujet>` : un bug.
 - Fusion seulement après validation de l'utilisateur.
+
+## Déploiement Fly
+
+- Toujours passer par le workflow GitHub `.github/workflows/fly-on.yml` :
+  `gh api -X POST repos/Tchindavaldo/ai_browser/actions/workflows/fly-on.yml/dispatches -f ref=<branche> -F 'inputs[deploy]=true' -f 'inputs[mode]=auto'`.
+- Branche déployée : seulement `dev` (tests) ou `main` (prod), après fusion. Jamais une branche `claude/*`.
+- `mode` : `auto` (arrêt sans trafic, réveil à la requête) ou `permanent`.
+  Le build se fait chez Fly ; jamais de `flyctl deploy` depuis la session. `fly-off.yml` éteint la machine.
 
 ## Plusieurs options : demander
 

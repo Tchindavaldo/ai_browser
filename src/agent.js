@@ -125,6 +125,10 @@ export class Session {
     };
     const withTotal = (res) => ({ ...res, usage: { ...total } });
 
+    // Archive des captures (base de l'agent) : chaque capture est rattachée à l'étape en cours.
+    let curStep = 0;
+    this.tab.onCapture = (c) => this.archive?.({ ...c, step: curStep });
+
     try {
       this.messages.push({ role: 'user', content: `OBJECTIF:\n${objective}` });
       this.messages.push({
@@ -133,6 +137,7 @@ export class Session {
       });
 
       for (let step = 1; step <= maxSteps; step++) {
+        curStep = step;
         this.#check();
         const msg = await chat({ messages: this.messages, tools: this.#tools(), signal: this.ac.signal, prefer: this.model });
         this.#check();
@@ -232,6 +237,8 @@ export class Session {
             text: `${failed ? `Après l'échec de ${failed} : capture` : 'Capture'} de ${area} envoyée au modèle (${shot.kb} Ko)` });
         } else {
           this.messages.push({ role: 'user', content: state });
+          // Pas de capture pour le modèle : une capture d'archive garde quand même chaque étape.
+          if (this.archive) await this.tab.archiveShot().catch(() => {});
         }
         trimHistory(this.messages);
       }
