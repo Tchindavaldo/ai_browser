@@ -41,6 +41,15 @@ jobs:
             echo "Pas de secret TAILSCALE_AUTHKEY : Tailscale ne sera pas lancé."
           fi
 
+      # La version en ligne est toujours main : déployer depuis une autre branche est refusé.
+      - name: Vérifier la branche (main seulement)
+        if: ${{ inputs.deploy }}
+        run: |
+          if [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "Déploiement refusé depuis '$GITHUB_REF_NAME' : seule la branche main est mise en ligne." >&2
+            exit 1
+          fi
+
       - name: Déployer (optionnel)
         if: ${{ inputs.deploy }}
         run: flyctl deploy --remote-only -a "$FLY_APP"
