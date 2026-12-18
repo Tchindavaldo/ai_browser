@@ -53,8 +53,9 @@ Ex `rauvalia-web`, déplacé ici. Dépôt GitHub : `Tchindavaldo/ai_browser`.
 - Tâches en parallèle : `maxParallel` donné par le back-end (`GET /api/agent/settings`, 10 par défaut).
 - **ai_browser n'accède jamais à la base du back-end Qezaly** : tout passe par le back-end.
 - Base propre à l'agent : projet Supabase « ai-agent » (`src/store.js`, schéma `supabase/schema.sql`) :
-  jetons (`agent_tokens`), journal (`agent_events`), consommation (`agent_usage`),
-  captures (bucket privé `captures` + `agent_captures`). Secrets `AGENT_SUPABASE_URL`, `AGENT_SUPABASE_KEY`.
+  demandes (`agent_requests`, un identifiant par objectif), jetons (`agent_tokens`), journal (`agent_events`),
+  consommation par étape (`agent_usage`), statistiques (vues `agent_*_stats`, routes `/api/stats`, `/api/requests`),
+  captures de chaque étape (bucket privé `captures/<demande>/<étape>_...` + `agent_captures`). Secrets `AGENT_SUPABASE_URL`, `AGENT_SUPABASE_KEY`.
   Sans eux : jetons dans `tokens.json`, rien d'autre enregistré.
 
 ## Style de réponse

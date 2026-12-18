@@ -2,7 +2,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit } from 'playwright';
-import { keepCapture } from './store.js';
 import { connectionOptions } from './netconf.js';
 
 const ENGINES = {
@@ -236,6 +235,12 @@ export class Tab {
     return { url, ...data, ...drain() };
   }
 
+  /** Capture d'archive (zone visible, légère) : seulement transmise à onCapture, rien sur disque. */
+  async archiveShot() {
+    const buf = await this.page.screenshot({ type: 'jpeg', quality: 50, fullPage: false, timeout: 5000, animations: 'disabled', caret: 'hide' });
+    this.onCapture?.({ buf, contentType: 'image/jpeg', pageUrl: this.page.url(), name: 'etape.jpg', kind: 'etape' });
+  }
+
   async screenshot() {
     const buf = await this.page.screenshot({ type: 'jpeg', quality: 60, fullPage: false });
     return buf.toString('base64');
@@ -264,7 +269,7 @@ export class Tab {
     await fs.mkdir(CAPTURES, { recursive: true });
     const name = `${new Date().toISOString().replace(/[:.]/g, '-')}_modele.jpg`;
     await fs.writeFile(path.join(CAPTURES, name), buf);
-    keepCapture(name, buf, 'image/jpeg', this.page.url());
+    this.onCapture?.({ buf, contentType: 'image/jpeg', pageUrl: this.page.url(), name: 'modele.jpg', kind: 'modele' });
     return { b64: buf.toString('base64'), url: `/captures/${name}`, full, kb: Math.round(buf.length / 1024) };
   }
 
@@ -285,7 +290,7 @@ export class Tab {
     const file = path.join(dir, name);
     const buf = await this.page.screenshot({ type: 'png', fullPage });
     await fs.writeFile(file, buf);
-    keepCapture(sub ? `${sub}/${name}` : name, buf, 'image/png', this.page.url());
+    this.onCapture?.({ buf, contentType: 'image/png', pageUrl: this.page.url(), name: `${slug || 'capture'}.png`, kind: 'livree' });
     return {
       file, name, folder: sub,
       url: `/captures/${sub ? `${sub}/` : ''}${name}`,

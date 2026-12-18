@@ -83,6 +83,9 @@ export const spec = {
         responses: { 201: { description: 'Créé' }, 403: { description: 'jeton admin requis' } }
       }
     },
+    '/api/stats': { get: { tags: ['Statistiques'], summary: 'Totaux, coûts par jour et service, par modèle. Admin.', responses: { 200: { description: 'OK' } } } },
+    '/api/requests': { get: { tags: ['Statistiques'], summary: 'Demandes avec coût, jetons, étapes, actions, captures. Filtres : service, source, status, task_ref, limit. Admin.', responses: { 200: { description: 'OK' } } } },
+    '/api/requests/{id}': { get: { tags: ['Statistiques'], summary: 'Détail d’une demande : chaque étape (coût, jetons, actions), journal, captures (liens valables 1 h). Admin.', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'OK' }, 404: { description: 'inconnue' } } } },
     '/api/tokens/{id}': {
       delete: { tags: ['Jetons'], summary: 'Révoque un jeton. Admin.', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'OK' }, 404: { description: 'inconnu' } } }
     },

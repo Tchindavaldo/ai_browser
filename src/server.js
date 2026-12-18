@@ -8,6 +8,7 @@ import { modelName, llmState, updateSettings, testChain, keyFor } from './llm.js
 import { provider, listModels } from './providers.js';
 import { spec } from './openapi.js';
 import { tokenRole, listTokens, createToken, revokeToken } from './tokens.js';
+import { handleStats } from './stats.js';
 import { netState, updateNet, testNet } from './netconf.js';
 import { TaskQueue } from './qezaly/queue.js';
 import { handleQezaly, isQezalyPath, qezalyAuthorized } from './qezaly/routes.js';
@@ -136,6 +137,11 @@ const server = http.createServer(async (req, res) => {
         return (await revokeToken(tid)) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'jeton inconnu' });
       }
       return json(res, 405, { error: 'méthode non permise' });
+    }
+    // --- Statistiques et historique des demandes (admin seulement) ---
+    if (url.pathname === '/api/stats' || url.pathname.startsWith('/api/requests')) {
+      if (role !== 'admin') return json(res, 403, { error: 'jeton admin requis' });
+      if (await handleStats(req, res, url, { json })) return;
     }
     // --- Documentation OpenAPI ---
     if (url.pathname === '/api/openapi.json') return json(res, 200, spec);

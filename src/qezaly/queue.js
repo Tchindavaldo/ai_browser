@@ -136,7 +136,7 @@ export class TaskQueue {
     }
     rec.sessionId = session.id;
 
-    const res = await this.manager.runTask(session.id, objectiveOf(task));
+    const res = await this.manager.runTask(session.id, objectiveOf(task), { source: 'qezaly', taskRef: String(task.taskId), service: task.service });
     rec.captures = session.events.filter((e) => e.type === 'artifact' && e.url).map((e) => e.url);
     const status = res.cancelled ? 'cancelled' : res.success ? 'done' : 'failed';
     this.#finish(rec, { status, success: !!res.success, result: res.result, steps: res.steps ?? 0, usage: res.usage ?? null });
