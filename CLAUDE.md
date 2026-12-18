@@ -84,8 +84,9 @@ Ex `rauvalia-web`, déplacé ici. Dépôt GitHub : `Tchindavaldo/ai_browser`.
 ## Déploiement Fly
 
 - Toujours passer par le workflow GitHub `.github/workflows/fly-on.yml` :
-  `gh api -X POST repos/Tchindavaldo/ai_browser/actions/workflows/fly-on.yml/dispatches -f ref=<branche> -F 'inputs[deploy]=true' -f 'inputs[mode]=auto'`.
-- Branche déployée : seulement `dev` (tests) ou `main` (prod), après fusion. Jamais une branche `claude/*`.
+  `gh api -X POST repos/Tchindavaldo/ai_browser/actions/workflows/fly-on.yml/dispatches -f ref=main -F 'inputs[deploy]=true' -f 'inputs[mode]=auto'`.
+- Branche déployée : seulement `main` (version en ligne), après fusion. Le workflow refuse toute autre branche
+  avec `deploy=true` (allumer sans déployer reste possible depuis n'importe quelle branche).
 - `mode` : `auto` (arrêt sans trafic, réveil à la requête) ou `permanent`.
   Le build se fait chez Fly ; jamais de `flyctl deploy` depuis la session. `fly-off.yml` éteint la machine.
 
