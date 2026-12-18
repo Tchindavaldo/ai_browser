@@ -38,6 +38,7 @@ Réponse `202` : `{ "accepted": [{ "taskId", "status": "queued", "position": 3 }
 `birthDate` et `profile` facultatifs (Spotify demande une date de naissance).
 
 Tâche `read_mail` (même route) : `{ taskId, kind: "read_mail", service, mail: { subject, text, links } }`.
+L'agent la lit par les modèles IA (même chaîne que les autres tâches), sans lancer de navigateur.
 Pas de carte ni de compte. L'agent lit le mail et termine par `done` ; `result` contient le JSON
 `{ kind: code|link|none, purpose, code, link, summary }`, renvoyé par le callback habituel.
 

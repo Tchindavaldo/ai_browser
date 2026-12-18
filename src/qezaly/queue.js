@@ -3,11 +3,13 @@
  *
  * - N = maxParallel donné par le back-end (GET /api/agent/settings), relu chaque minute
  *   (sinon QEZALY_MAX_PARALLEL, sinon 10). L'agent n'accède à aucune base.
+ * - Tâche read_mail : lue par l'IA sans navigateur (mail-reader.js).
  * - Chaque tâche a son propre navigateur (profil neuf, cloisonné) : une session normale,
  *   visible dans le tableau de bord, où l'admin peut reprendre la main.
  * - Chaque changement d'état est renvoyé au back-end (callback), avec étapes, jetons et coût.
  */
 import { objectiveOf, secretsOf } from './prompts.js';
+import { readMailTask } from './mail-reader.js';
 import { callback, fetchMails, fetchSettings, fetchUnfinished, normalizeMail } from './backend.js';
 
 const DEFAULT_LIMIT = Number(process.env.QEZALY_MAX_PARALLEL || 10);
@@ -124,6 +126,11 @@ export class TaskQueue {
     rec.status = 'running';
     rec.startedAt = new Date().toISOString();
     this.#report(rec);
+    // Lecture d'un mail : l'IA lit le texte, aucun navigateur n'est lancé.
+    if (task.kind === 'read_mail') {
+      const res = await readMailTask(task);
+      return this.#finish(rec, { status: res.success ? 'done' : 'failed', success: res.success, result: res.result, steps: res.steps, usage: res.usage });
+    }
     let session;
     try {
       session = await this.manager.createSession({
