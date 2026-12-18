@@ -46,7 +46,8 @@ Ex `rauvalia-web`, déplacé ici. Dépôt GitHub : `Tchindavaldo/ai_browser`.
   captés dans Zoho Mail.
 - Autres dépôts liés : `moobilPay-frontend-reactNative-expo` (app mobile),
   `mobilwallet-backend` (paiement Mobile Money).
-- `src/qezaly/` : file des tâches envoyées par le back-end Qezaly (abonnements Netflix et Spotify),
+- `src/qezaly/` : file des tâches envoyées par le back-end Qezaly (abonnements Netflix et Spotify,
+  et `read_mail` : lecture d'un mail par les modèles IA sans navigateur, `mail-reader.js`),
   routes `/api/qezaly/*`, contrat dans `QEZALY.md`. Jeton `QEZALY_AGENT_TOKEN`.
 - Le modèle IA ne voit jamais carte ni mot de passe : repères `{{nom}}` remplacés à la saisie
   (`Session.secrets` dans `src/agent.js`) et masqués dans ce qu'il relit.
