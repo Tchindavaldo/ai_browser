@@ -37,6 +37,10 @@ Corps : une tâche, ou `{ "tasks": [ ... ] }`. Idempotent sur `taskId` (renvoyer
 Réponse `202` : `{ "accepted": [{ "taskId", "status": "queued", "position": 3 }] }`.
 `birthDate` et `profile` facultatifs (Spotify demande une date de naissance).
 
+Tâche `read_mail` (même route) : `{ taskId, kind: "read_mail", service, mail: { subject, text, links } }`.
+Pas de carte ni de compte. L'agent lit le mail et termine par `done` ; `result` contient le JSON
+`{ kind: code|link|none, purpose, code, link, summary }`, renvoyé par le callback habituel.
+
 ### `GET /api/qezaly/tasks/:taskId`
 `{ taskId, status, success, result, needsAdmin, steps, usage, sessionId, queuedAt, startedAt, finishedAt }`
 
