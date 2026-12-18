@@ -129,11 +129,11 @@ const server = http.createServer(async (req, res) => {
       const tid = decodeURIComponent(url.pathname.slice('/api/tokens/'.length));
       if (url.pathname === '/api/tokens' && req.method === 'GET') return json(res, 200, listTokens());
       if (url.pathname === '/api/tokens' && req.method === 'POST') {
-        try { return json(res, 201, createToken(await readBody(req))); }
+        try { return json(res, 201, await createToken(await readBody(req))); }
         catch (e) { return json(res, 400, { error: e.message }); }
       }
       if (tid && req.method === 'DELETE') {
-        return revokeToken(tid) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'jeton inconnu' });
+        return (await revokeToken(tid)) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'jeton inconnu' });
       }
       return json(res, 405, { error: 'méthode non permise' });
     }

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BrowserHost, ENGINE_NAMES } from './browser.js';
+import { recordEvent } from './store.js';
 import { Session } from './agent.js';
 
 /**
@@ -24,6 +25,8 @@ export class Manager {
   #emit(sessionId, event) {
     const e = { ...event, sessionId, ts: Date.now() };
     const s = this.sessions.get(sessionId);
+    if (s && event.type === 'model') s.lastModel = event.text;
+    recordEvent(e, s?.lastModel);
 
     if (s && ['title', 'model', 'shot', 'thought', 'action', 'result', 'artifact', 'usage', 'done', 'user', 'system'].includes(event.type)) {
       s.events.push(e);

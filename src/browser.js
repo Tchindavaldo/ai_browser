@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit } from 'playwright';
+import { keepCapture } from './store.js';
 import { connectionOptions } from './netconf.js';
 
 const ENGINES = {
@@ -263,6 +264,7 @@ export class Tab {
     await fs.mkdir(CAPTURES, { recursive: true });
     const name = `${new Date().toISOString().replace(/[:.]/g, '-')}_modele.jpg`;
     await fs.writeFile(path.join(CAPTURES, name), buf);
+    keepCapture(name, buf, 'image/jpeg', this.page.url());
     return { b64: buf.toString('base64'), url: `/captures/${name}`, full, kb: Math.round(buf.length / 1024) };
   }
 
@@ -283,6 +285,7 @@ export class Tab {
     const file = path.join(dir, name);
     const buf = await this.page.screenshot({ type: 'png', fullPage });
     await fs.writeFile(file, buf);
+    keepCapture(sub ? `${sub}/${name}` : name, buf, 'image/png', this.page.url());
     return {
       file, name, folder: sub,
       url: `/captures/${sub ? `${sub}/` : ''}${name}`,

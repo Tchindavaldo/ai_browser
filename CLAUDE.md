@@ -51,7 +51,11 @@ Ex `rauvalia-web`, déplacé ici. Dépôt GitHub : `Tchindavaldo/ai_browser`.
 - Le modèle IA ne voit jamais carte ni mot de passe : repères `{{nom}}` remplacés à la saisie
   (`Session.secrets` dans `src/agent.js`) et masqués dans ce qu'il relit.
 - Tâches en parallèle : `maxParallel` donné par le back-end (`GET /api/agent/settings`, 10 par défaut).
-- **ai_browser n'accède jamais directement à une base Supabase** : tout passe par le back-end Qezaly.
+- **ai_browser n'accède jamais à la base du back-end Qezaly** : tout passe par le back-end.
+- Base propre à l'agent : projet Supabase « ai-agent » (`src/store.js`, schéma `supabase/schema.sql`) :
+  jetons (`agent_tokens`), journal (`agent_events`), consommation (`agent_usage`),
+  captures (bucket privé `captures` + `agent_captures`). Secrets `AGENT_SUPABASE_URL`, `AGENT_SUPABASE_KEY`.
+  Sans eux : jetons dans `tokens.json`, rien d'autre enregistré.
 
 ## Style de réponse
 
