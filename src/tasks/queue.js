@@ -184,7 +184,7 @@ export class GenericTaskQueue {
   /** Fly arrête la machine sans trafic entrant : une requête par minute vers soi tant qu'il reste du travail. */
   #keepAlive() {
     if (!this.running && !this.order.length) return;
-    const self = process.env.RAUVALIA_SELF_URL || process.env.QEZALY_SELF_URL || (process.env.FLY_APP_NAME ? `https://${process.env.FLY_APP_NAME}.fly.dev` : '');
+    const self = process.env.RAUVALIA_SELF_URL || (process.env.FLY_APP_NAME ? `https://${process.env.FLY_APP_NAME}.fly.dev` : '');
     if (self) fetch(`${self.replace(/\/$/, '')}/api/health`, { signal: AbortSignal.timeout(10000) }).catch(() => {});
   }
 }
