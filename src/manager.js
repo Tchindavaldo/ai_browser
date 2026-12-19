@@ -72,8 +72,9 @@ export class Manager {
    * @param {'browser'|'tab'} mode  nouveau navigateur (profil invite) ou nouvel onglet
    * @param {string} [hostId]       navigateur à réutiliser en mode 'tab'
    * @param {object} [sessionOptions] options passées à la Session (outils en plus, secrets)
+   * @param {boolean|null} [proxy]    nouveau navigateur : true = par les proxys, false = direct, null = réglage général
    */
-  async createSession({ mode = 'browser', engine, headless = true, hostId, title, sessionOptions = {} } = {}) {
+  async createSession({ mode = 'browser', engine, headless = true, hostId, title, sessionOptions = {}, proxy = null } = {}) {
     let entry;
 
     if (mode === 'tab') {
@@ -82,7 +83,7 @@ export class Manager {
     }
 
     if (mode === 'browser') {
-      const host = await new BrowserHost({ engine, headless }).start();
+      const host = await new BrowserHost({ engine, headless, proxy }).start();
       const id = randomUUID().slice(0, 8);
       entry = { id, host, engine: host.engine, headless: host.headless, label: `${host.engine} #${this.hosts.size + 1}` };
       this.hosts.set(id, entry);

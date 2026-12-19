@@ -97,10 +97,14 @@ const toOption = (p) => ({ server: p.server, ...(p.username ? { username: p.user
 
 /**
  * Options Playwright pour un nouveau navigateur : premier proxy joignable de la liste.
+ * @param {{ proxy?: boolean|null }} [opt]  choix d'une tâche : true = passer par la liste de proxys
+ *   même si l'interrupteur général est coupé, false = connexion directe, absent = réglage général.
  * @returns {{ proxy?: object, timezoneId?: string, via?: string }}
  */
-export async function connectionOptions() {
-  if (!conf.enabled || !conf.proxies.length) return {};
+export async function connectionOptions({ proxy = null } = {}) {
+  if (proxy === false) return {};
+  if (proxy === true && !conf.proxies.length) throw new Error('Proxy demandé, mais aucun proxy n\'est réglé dans la vue Connexion.');
+  if (proxy !== true && (!conf.enabled || !conf.proxies.length)) return {};
   const tried = [];
   for (const p of conf.proxies) {
     if (await reachable(p.server)) {
