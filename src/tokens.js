@@ -45,6 +45,15 @@ export function tokenRole(value) {
   return t.admin ? 'admin' : 'user';
 }
 
+/** Identité stable du jeton (sans effet de bord) : 'master', l'id du jeton, ou null. */
+export function tokenOwner(value) {
+  if (!value) return null;
+  const master = process.env.RAUVALIA_TOKEN || '';
+  if (master && same(value, master)) return 'master';
+  const h = hash(value);
+  return list.find((x) => same(x.hash, h))?.id ?? null;
+}
+
 /** Liste sans les valeurs. */
 export const listTokens = () => list.map(({ hash: _h, ...t }) => t);
 

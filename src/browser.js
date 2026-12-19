@@ -39,18 +39,19 @@ export const ENGINE_NAMES = Object.keys(ENGINES);
  */
 export class BrowserHost {
   constructor({ engine = process.env.RAUVALIA_ENGINE || 'chromium', headless = true,
-                viewport = { width: 1280, height: 800 }, locale = 'fr-FR' } = {}) {
+                viewport = { width: 1280, height: 800 }, locale = 'fr-FR', proxy = null } = {}) {
     if (!ENGINES[engine]) throw new Error(`Moteur inconnu: ${engine} (${ENGINE_NAMES.join(' | ')})`);
     this.engine = engine;
     this.headless = headless;
     this.opts = { viewport, locale };
+    this.proxyChoice = proxy; // true / false / null : voir connectionOptions
     this.tabs = new Set();
   }
 
   async start() {
     const eng = ENGINES[this.engine];
     // Proxy réglé dans la vue « Connexion » : premier appareil joignable de la liste (bascule automatique).
-    const conn = await connectionOptions();
+    const conn = await connectionOptions({ proxy: this.proxyChoice });
     this.via = conn.via ?? null;
     this.browser = await eng.launcher.launch({
       headless: this.headless,

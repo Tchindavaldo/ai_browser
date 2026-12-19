@@ -241,6 +241,55 @@ curl -X POST https://mon-tunnel.trycloudflare.com/api/message \
   -d '{"objective":"Va sur example.com et donne-moi le titre h1"}'
 ```
 
+## API générique de tâches
+
+Pour une autre application : elle envoie une consigne, l'agent l'exécute dans un navigateur
+neuf et renvoie le résultat. Rien de propre à un client dans ce code (dossier `src/tasks/`).
+
+- Jeton dans l'en-tête `Authorization: Bearer <jeton>` (jeton maître `RAUVALIA_TOKEN` ou jeton créé
+  par `POST /api/tokens`), jamais dans l'URL. Un jeton ordinaire ne voit que ses tâches ; un jeton admin les voit toutes.
+- File d'attente : au plus `RAUVALIA_TASKS_MAX_PARALLEL` tâches en même temps (5 par défaut).
+- Un navigateur neuf (profil invite) par tâche, visible dans le tableau de bord. Fermé 1 minute après
+  une réussite, gardé `RAUVALIA_TASKS_KEEP_FAILED_MIN` minutes (30 par défaut) après un échec.
+- Tout est en mémoire : un redémarrage du serveur efface la file (`GET` répond alors 404).
+
+| Route | Rôle |
+|---|---|
+| `POST /api/tasks` | nouvelle tâche → `202 { taskId, status, position, reference }` |
+| `GET /api/tasks` | tâches de l'appelant |
+| `GET /api/tasks/{id}` | état, résultat, donnée demandée (`input`), étapes si demandées |
+| `POST /api/tasks/{id}/input` | `{ value, requestId?, secret? }` : réponse à une donnée demandée par l'agent |
+| `POST /api/tasks/{id}/cancel` | coupe la tâche |
+
+Champs de `POST /api/tasks` :
+
+| Champ | Rôle |
+|---|---|
+| `instruction` (requis) | consigne ; les secrets s'y écrivent `{{nom}}` |
+| `secrets` | `{ nom: valeur }` : le modèle ne voit que `{{nom}}`, la valeur est mise à la saisie. Jamais dans les journaux, l'historique, les statistiques, la base, la vue ni le callback |
+| `callback` | `{ url, token?, secret? }` : prévenu à la fin (`task.finished`) et quand l'agent demande une donnée (`task.input_required`) |
+| `steps` | `true` : détail des étapes dans la réponse |
+| `model` | `{ provider, model }` mis en tête, la chaîne habituelle en secours |
+| `proxy` | `true` : par la liste de proxys (même coupée) ; `false` : direct ; absent : réglage général |
+| `maxSteps` | 1 à 150 (40 par défaut) |
+| `inputWait` | secondes d'attente d'une réponse à une donnée demandée (300 par défaut, 1800 au plus) |
+| `reference` | identifiant libre de l'appelant, renvoyé tel quel |
+
+Callback : `POST` JSON `{ event, at, task }` sur `callback.url` (https ; http seulement vers localhost).
+En-têtes : `X-Agent-Event`, `X-Agent-Timestamp`, `Authorization: Bearer <token>` si `token`,
+`X-Agent-Signature: sha256=<hex>` si `secret` (HMAC-SHA256 de `<X-Agent-Timestamp>.<corps>`).
+Trois nouveaux essais (2 s, 8 s, 30 s) ; l'état reste lisible par `GET /api/tasks/{id}`.
+
+Donnée demandée en cours de tâche : l'agent appelle l'outil `demander_info` (question, champ, secret).
+La tâche passe en `waiting_input`, `input` contient `{ requestId, question, field, secret, expiresAt }`.
+Une réponse marquée secrète (par l'agent ou par `secret: true`) devient un secret `{{champ}}`.
+
+```bash
+curl -X POST https://ai-browser.fly.dev/api/tasks \
+  -H "Authorization: Bearer $JETON" -H "content-type: application/json" \
+  -d '{"instruction":"Connecte-toi sur example.com avec user@example.com et le mot de passe {{mdp}}, puis donne le titre de la page","secrets":{"mdp":"..."},"steps":true,"callback":{"url":"https://mon-app.example/agent/callback","secret":"une-longue-cle-partagee"}}'
+```
+
 ## Architecture
 
 | Fichier | Rôle |
@@ -252,6 +301,7 @@ curl -X POST https://mon-tunnel.trycloudflare.com/api/message \
 | [src/manager.js](src/manager.js) | Sessions parallèles, navigateurs partagés ou cloisonnés |
 | [src/server.js](src/server.js) + [public/index.html](public/index.html) | Interface graphique (SSE + vue live) |
 | [src/cli.js](src/cli.js) | Mode terminal one-shot |
+| [src/tasks/](src/tasks/) | API générique de tâches : file, secrets à part, callback, donnée demandée (`demander_info`) |
 
 Outils disponibles pour l'IA : `navigate`, `click`, `type`, `select`, `check`,
 `press_key`, `scroll`, `wait`, `go_back`, `read_page`, `eval_js`, `done`.
