@@ -7,11 +7,13 @@ import { CAPTURES } from './browser.js';
 import { modelName, llmState, updateSettings, testChain, keyFor } from './llm.js';
 import { provider, listModels } from './providers.js';
 import { spec } from './openapi.js';
-import { tokenRole, listTokens, createToken, revokeToken } from './tokens.js';
+import { tokenRole, tokenOwner, listTokens, createToken, revokeToken } from './tokens.js';
 import { handleStats } from './stats.js';
 import { netState, updateNet, testNet } from './netconf.js';
 import { TaskQueue } from './qezaly/queue.js';
 import { handleQezaly, isQezalyPath, qezalyAuthorized } from './qezaly/routes.js';
+import { GenericTaskQueue } from './tasks/queue.js';
+import { handleTasks } from './tasks/routes.js';
 
 const PORT = Number(process.env.RAUVALIA_PORT || 7331);
 // 0.0.0.0 pour exposer sur le réseau local / derrière un tunnel ; 127.0.0.1 par défaut.
@@ -39,6 +41,9 @@ const manager = new Manager({
 // File des tâches envoyées par le back-end Qezaly (abonnements Netflix, Spotify).
 const queue = new TaskQueue(manager);
 queue.start().catch((e) => console.log(`  Qezaly : démarrage de la file impossible (${e.message})`));
+
+// API générique de tâches (/api/tasks) : consigne, secrets à part, callback, demande de donnée.
+const tasks = new GenericTaskQueue(manager);
 
 /** Message court et actionnable quand un moteur ne démarre pas. */
 function launchHint(engine, err) {
@@ -91,6 +96,14 @@ function roleOf(req) {
   const bearer = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   const cookie = decodeURIComponent((req.headers.cookie || '').match(/(?:^|;\s*)rauvalia_token=([^;]+)/)?.[1] ?? '');
   return tokenRole(bearer) || tokenRole(cookie);
+}
+
+/** Identité du jeton de la requête (pour séparer les tâches de chaque appelant). */
+function ownerOf(req) {
+  if (!TOKEN) return 'open';
+  const bearer = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const cookie = decodeURIComponent((req.headers.cookie || '').match(/(?:^|;\s*)rauvalia_token=([^;]+)/)?.[1] ?? '');
+  return tokenOwner(bearer) || tokenOwner(cookie);
 }
 
 /** Page de connexion : le jeton part dans le corps d'un POST, jamais dans l'URL. */
@@ -192,6 +205,9 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname === '/api/state') return json(res, 200, manager.state());
 
+    // --- API générique de tâches ---
+    if (await handleTasks(req, res, url, { queue: tasks, json, readBody, owner: ownerOf(req), admin: role === 'admin' })) return;
+
     // --- Tâches Qezaly (back-end) ---
     if (await handleQezaly(req, res, url, { queue, json, readBody })) return;
 
@@ -217,7 +233,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/session/new' && req.method === 'POST') {
       const body = await readBody(req);
       try {
-        const { sessionOptions, ...opts } = body; // options internes (outils, secrets) : jamais depuis l'API
+        const { sessionOptions, proxy: _p, ...opts } = body; // options internes (outils, secrets, proxy des tâches) : jamais depuis cette route
         const rec = await manager.createSession(opts);
         broadcast({ type: 'sessions', ...manager.state() });
         return json(res, 200, { id: rec.id, ...manager.state() });

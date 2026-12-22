@@ -38,6 +38,12 @@ Ex `rauvalia-web`, déplacé ici. Dépôt GitHub : `Tchindavaldo/ai_browser`.
 - Le modèle qui a réellement répondu s'affiche à chaque étape (« bascule vers ... » s'il diffère
   du modèle prévu) et dans le tableau de bord.
 
+## API générique de tâches
+
+- `src/tasks/` : `/api/tasks` (consigne, `secrets` à part, `callback` signé, outil `demander_info`
+  + `POST /api/tasks/{id}/input`, file, navigateur neuf par tâche, `steps`, `model`, `proxy`). Voir README.
+- Aucun code propre à un client (Qezaly, Netflix...) dans ce dossier.
+
 ## Projet Qezaly
 
 - Qezaly : payer des abonnements (Netflix, Spotify...) par Mobile Money, via un agent IA.

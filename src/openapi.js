@@ -1,3 +1,5 @@
+import { taskSchemas, taskPaths } from './tasks/openapi-tasks.js';
+
 const sessionId = {
   name: 'id', in: 'query', required: true, schema: { type: 'string' },
   description: 'Identifiant de session'
@@ -20,6 +22,7 @@ export const spec = {
   },
   servers: [{ url: '/', description: 'Serveur courant' }],
   tags: [
+    { name: 'Tâches', description: 'API générique : consigne, secrets à part, callback, donnée demandée en cours de tâche' },
     { name: 'Sessions', description: 'Créer, basculer, nettoyer, fermer' },
     { name: 'Exécution', description: 'Lancer et couper des tâches' },
     { name: 'Observation', description: 'État, historique, captures, flux temps réel' },
@@ -70,11 +73,13 @@ export const spec = {
         url: { type: 'string', description: 'Chemin du fichier livré (type=artifact)' },
         success: { type: 'boolean' }, result: { type: 'string' }
       }),
-      Error: T('object', { error: { type: 'string' } })
+      Error: T('object', { error: { type: 'string' } }),
+      ...taskSchemas
     }
   },
   security: [{ bearer: [] }, { tokenQuery: [] }],
   paths: {
+    ...taskPaths,
     '/api/tokens': {
       get: { tags: ['Jetons'], summary: 'Liste des jetons (sans valeur). Admin.', responses: { 200: { description: 'OK' }, 403: { description: 'jeton admin requis' } } },
       post: {
